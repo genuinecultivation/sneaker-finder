@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sneaker Finder</title>
+<style>
+  :root { --ink:#16181d; --muted:#6b7280; --line:#e5e7eb; --bg:#f7f7f5; --card:#fff; --accent:#1f6feb; --new:#0f7b3f; --used:#a15c00; --nyc:#7c3aed; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin:0; font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:28px 20px 8px; max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:26px; letter-spacing:-0.02em; }
+  .sub { color:var(--muted); margin:0; }
+  main { max-width:1100px; margin:0 auto; padding:8px 20px 60px; }
+  form.search { display:flex; gap:8px; margin:16px 0 8px; }
+  form.search input { flex:1; min-width:0; font-size:17px; padding:12px 14px; border:1px solid #cfd3d9; border-radius:10px; background:#fff; }
+  button { font:inherit; cursor:pointer; }
+  form.search button { padding:0 20px; border:0; border-radius:10px; background:var(--ink); color:#fff; font-weight:600; }
+  .examples { font-size:13px; color:var(--muted); }
+  .examples a { color:var(--accent); cursor:pointer; text-decoration:none; margin-right:10px; }
+  .filters { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:18px 0 6px; }
+  .filters label { font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .filters select { font:inherit; padding:5px 8px; border:1px solid #cfd3d9; border-radius:8px; background:#fff; color:var(--ink); }
+  .status { color:var(--muted); font-size:14px; margin:10px 0; min-height:20px; }
+  h2 { font-size:18px; margin:26px 0 10px; display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+  h2 .count { font-size:13px; color:var(--muted); font-weight:500; }
+
+  /* shoe cards */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:14px; margin-top:14px; }
+  .shoe { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; cursor:pointer; text-align:left; padding:0; transition:box-shadow .15s, transform .15s; }
+  .shoe:hover, .shoe:focus-visible { box-shadow:0 6px 20px rgba(0,0,0,.08); transform:translateY(-2px); outline:none; }
+  .shoe .img { aspect-ratio: 4/3; background:#f1f1ef center/contain no-repeat; }
+  .shoe .body { padding:12px 14px 14px; display:flex; flex-direction:column; gap:6px; flex:1; }
+  .shoe .name { font-weight:600; font-size:15px; }
+  .shoe .code { font-size:12px; color:var(--muted); }
+  .shoe .from { font-size:20px; font-weight:700; }
+  .shoe .from small { font-size:12px; font-weight:500; color:var(--muted); }
+  .shoe .stores { font-size:14px; }
+  .shoe .cta { margin-top:auto; padding-top:6px; color:var(--accent); font-weight:600; font-size:14px; }
+  .tags { display:flex; flex-wrap:wrap; gap:4px; }
+  .tag { font-size:11px; padding:2px 7px; border-radius:99px; background:#f0f1f3; color:#374151; white-space:nowrap; }
+  .tag.new { background:#e7f6ee; color:var(--new); } .tag.used { background:#fdf1e2; color:var(--used); }
+  .tag.nyc { background:#f1eafe; color:var(--nyc); } .tag.close { background:#fff7d6; color:#7a5b00; }
+
+  /* detail view */
+  .back { border:0; background:none; color:var(--accent); font-weight:600; padding:6px 0; margin-top:14px; }
+  .detail-head { display:flex; gap:18px; align-items:center; background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; margin:8px 0 14px; }
+  .detail-head .img { width:180px; flex:none; aspect-ratio:4/3; background:#f1f1ef center/contain no-repeat; border-radius:10px; }
+  .detail-head h2 { margin:0 0 4px; font-size:21px; }
+  .detail-head .summary { color:var(--muted); font-size:14px; }
+  .offers { background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  .offer { display:grid; grid-template-columns: 110px 70px 150px 1fr 120px; gap:10px; align-items:center; padding:10px 14px; border-top:1px solid var(--line); font-size:14px; }
+  .offer:first-child { border-top:0; }
+  .offer.head { background:#fafafa; font-size:12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.03em; }
+  .offer .price { font-weight:700; font-size:16px; }
+  .offer .price small { display:block; font-weight:500; font-size:11px; color:var(--muted); }
+  .offer .store b { display:block; }
+  .offer .store span { color:var(--muted); font-size:12px; }
+  .offer a.go { text-align:center; padding:7px 10px; border-radius:8px; background:var(--accent); color:#fff; text-decoration:none; font-weight:600; font-size:13px; }
+  .offer .lbl { display:none; }
+  @media (max-width: 680px) {
+    .detail-head { flex-direction:column; align-items:flex-start; }
+    .detail-head .img { width:100%; }
+    .offer { grid-template-columns: 1fr 1fr; }
+    .offer.head { display:none; }
+    .offer .store { grid-column: 1 / -1; }
+    .offer a.go { grid-column: 1 / -1; }
+    .offer .lbl { display:inline; color:var(--muted); font-size:12px; }
+  }
+
+  .empty { color:var(--muted); background:#fff; border:1px dashed var(--line); border-radius:12px; padding:16px; }
+  .links { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:8px; }
+  .links a { display:block; background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; text-decoration:none; color:var(--ink); }
+  .links a b { display:block; } .links a span { font-size:12px; color:var(--muted); }
+  .sources { font-size:13px; color:var(--muted); display:flex; flex-wrap:wrap; gap:6px; }
+  .sources span { background:#fff; border:1px solid var(--line); border-radius:99px; padding:3px 9px; }
+  .sources .err { color:#b42318; } .sources .off { color:#9ca3af; }
+  footer { font-size:12px; color:var(--muted); margin-top:30px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sneaker Finder</h1>
+  <p class="sub">Find a specific pair, then see every store that has it, new and used, in one spot.</p>
+</header>
+<main>
+  <form class="search" id="form">
+    <input id="q" type="search" placeholder='Try: Nike SB Dunk High "De La Soul"' autocomplete="off" required minlength="3">
+    <button type="submit">Search</button>
+  </form>
+  <div class="examples">Examples:
+    <a data-q='Nike SB Dunk High "De La Soul"'>SB Dunk High De La Soul</a>
+    <a data-q="Jordan 1 Chicago">Jordan 1 Chicago</a>
+    <a data-q="New Balance 990v3">New Balance 990v3</a>
+  </div>
+
+  <div class="filters" id="filters" hidden>
+    <label>Size <select id="f-size"><option value="">Any size</option></select></label>
+    <label>Condition <select id="f-cond"><option value="">New &amp; used</option><option>New</option><option>Used</option></select></label>
+    <label>Location <select id="f-loc">
+      <option value="">Anywhere</option>
+      <option value="nyc">Near you (NYC area)</option>
+      <option value="inperson">Has a store you can visit</option>
+      <option value="online">Online marketplaces</option>
+    </select></label>
+    <label>Sort <select id="f-sort"><option value="asc">Price: low to high</option><option value="desc">Price: high to low</option></select></label>
+    <label><input type="checkbox" id="f-close"> Show close matches</label>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <!-- list of shoes -->
+  <section id="shoesView"><div class="grid" id="shoes"></div></section>
+
+  <!-- one shoe: every listing -->
+  <section id="detailView" hidden>
+    <button class="back" id="back">← All shoes</button>
+    <div class="detail-head">
+      <div class="img" id="d-img"></div>
+      <div>
+        <h2 id="d-name"></h2>
+        <div class="summary" id="d-summary"></div>
+      </div>
+    </div>
+    <div class="offers" id="d-offers"></div>
+  </section>
+
+  <section id="linksSection" hidden>
+    <h2>Also check these sites <span class="count">They don't allow automatic searching, so each link opens that site's own search for this shoe.</span></h2>
+    <div class="links" id="links"></div>
+  </section>
+
+  <section id="sourcesSection" hidden>
+    <h2>Stores searched <span class="count">Prices and sizes come from each store at the time you search. Always confirm on the store's page.</span></h2>
+    <div class="sources" id="sources"></div>
+  </section>
+
+  <footer>Sneaker Finder only reads public store search results and official APIs. It never logs in anywhere or gets around bot checks.</footer>
+</main>
+
+<script src="lib/stores.js"></script>
+<script src="lib/core.js"></script>
+<script>
+(function () {
+  var API = window.SNEAKER_API || '/api/search';
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { data: null, shoes: [], open: null };
+
+  function money(n) { return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function bg(url) { return url ? 'background-image:url(' + esc(JSON.stringify(url)) + ')' : ''; }
+  function sizeSort(a, b) { return parseFloat(a) - parseFloat(b) || String(a).localeCompare(String(b)); }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+
+  // ---------- search ----------
+  function run(q, openId) {
+    q = q.trim();
+    if (q.length < 3) return;
+    $('q').value = q;
+    $('status').textContent = 'Searching stores and marketplaces…';
+    $('shoes').innerHTML = '';
+    closeShoe(true);
+    showLinks(q);
+    fetch(API + '?q=' + encodeURIComponent(q))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.error) throw new Error(data.error);
+        state.data = data;
+        state.shoes = SneakerCore.groupShoes(data.listings);
+        buildSizeOptions();
+        $('filters').hidden = false;
+        renderSources();
+        if (openId && state.shoes.some(function (s) { return s.id === openId; })) openShoe(openId, true);
+        else { setUrl(); renderShoes(); }
+      })
+      .catch(function (e) { $('status').textContent = 'Something went wrong: ' + e.message; });
+  }
+
+  function setUrl() {
+    var u = '?q=' + encodeURIComponent($('q').value) + (state.open ? '&shoe=' + encodeURIComponent(state.open) : '');
+    history.replaceState(null, '', u);
+  }
+
+  function showLinks(q) {
+    $('links').innerHTML = SneakerCore.searchLinks(q).map(function (l) {
+      return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener"><b>' + esc(l.name) + ' ↗</b><span>' + esc(l.type) + '</span></a>';
+    }).join('');
+    $('linksSection').hidden = false;
+  }
+
+  function buildSizeOptions() {
+    var set = {};
+    state.data.listings.forEach(function (l) { l.sizes.forEach(function (s) { if (s.size) set[s.size] = 1; }); });
+    var cur = $('f-size').value;
+    $('f-size').innerHTML = '<option value="">Any size</option>' + Object.keys(set).sort(sizeSort).map(function (s) {
+      return '<option' + (s === cur ? ' selected' : '') + '>' + esc(s) + '</option>';
+    }).join('');
+  }
+
+  // Every (listing, size) that passes the filters becomes one "offer" row.
+  function offersFor(shoe) {
+    var size = $('f-size').value, cond = $('f-cond').value, loc = $('f-loc').value, close = $('f-close').checked;
+    var out = [];
+    shoe.listings.forEach(function (l) {
+      if (!close && l.closeMatch) return;
+      if (loc === 'nyc' && !l.nyc) return;
+      if (loc === 'inperson' && !l.inPerson) return;
+      if (loc === 'online' && l.sourceKind !== 'marketplace') return;
+      l.sizes.forEach(function (s) {
+        var c = s.condition || l.condition;
+        if (size && s.size !== size) return;
+        if (cond && c !== cond) return;
+        out.push({ l: l, size: s.size, price: s.price, cond: c, url: s.url || l.url });
+      });
+    });
+    var dir = $('f-sort').value === 'desc' ? -1 : 1;
+    out.sort(function (a, b) { return dir * (a.price - b.price) || sizeSort(a.size || '0', b.size || '0'); });
+    return out;
+  }
+
+  function stats(offers) {
+    var stores = {}, near = {}, n = 0, u = 0, listings = {};
+    offers.forEach(function (o) {
+      stores[o.l.source + '|' + o.l.location] = 1;
+      listings[o.l.id] = 1;
+      if (o.l.nyc) near[o.l.source + '|' + o.l.location] = 1;
+      if (o.cond === 'New') n++; else u++;
+    });
+    var prices = offers.map(function (o) { return o.price; });
+    return { stores: Object.keys(stores).length, near: Object.keys(near).length, listings: Object.keys(listings).length,
+      offers: offers.length, newCount: n, usedCount: u,
+      min: prices.length ? Math.min.apply(null, prices) : 0, max: prices.length ? Math.max.apply(null, prices) : 0 };
+  }
+
+  // ---------- list of shoes ----------
+  function renderShoes() {
+    var rows = state.shoes.map(function (s) { var o = offersFor(s); return { s: s, o: o, st: stats(o) }; })
+      .filter(function (r) { return r.o.length; });
+    var dir = $('f-sort').value === 'desc' ? -1 : 1;
+    // Most stores first, then by price.
+    rows.sort(function (a, b) { return (a.s.unclear - b.s.unclear) || (b.st.stores - a.st.stores) || dir * (a.st.min - b.st.min); });
+    var hiddenClose = state.shoes.filter(function (s) { return s.closeMatch; }).length;
+    $('status').textContent = plural(rows.length, 'shoe') + ' found for “' + state.data.query + '”' +
+      (!$('f-close').checked && hiddenClose ? ' · ' + plural(hiddenClose, 'close match', 'close matches') + ' hidden (tick “Show close matches”)' : '');
+    $('shoes').innerHTML = rows.length ? rows.map(function (r) {
+      var s = r.s, st = r.st;
+      return '<button class="shoe" data-id="' + esc(s.id) + '">' +
+        '<div class="img" style="' + bg(s.image) + '"></div>' +
+        '<div class="body">' +
+          '<div class="name">' + esc(s.name) + '</div>' +
+          (s.styleCode ? '<div class="code">Style ' + esc(s.styleCode) + '</div>' : '') +
+          '<div class="from">' + (st.min !== st.max ? '<small>from </small>' : '') + money(st.min) + '</div>' +
+          '<div class="stores">At <b>' + plural(st.stores, 'store') + '</b>' + (st.near ? ' · <b>' + st.near + ' near you</b>' : '') + '</div>' +
+          '<div class="tags">' +
+            (st.newCount ? '<span class="tag new">' + st.newCount + ' new</span>' : '') +
+            (st.usedCount ? '<span class="tag used">' + st.usedCount + ' used</span>' : '') +
+            (st.near ? '<span class="tag nyc">NYC area</span>' : '') +
+            (s.closeMatch ? '<span class="tag close">close match</span>' : '') +
+            (s.unclear ? '<span class="tag" title="The listing does not say the year or style code, so it may be any release of this shoe.">release year not stated</span>' : '') +
+          '</div>' +
+          '<div class="cta">View ' + plural(st.offers, 'listing') + ' →</div>' +
+        '</div></button>';
+    }).join('') : '<div class="empty">No shoes match these filters. Try a different size or condition, or check the sites below.</div>';
+  }
+
+  // ---------- one shoe ----------
+  function openShoe(id, fromLoad) {
+    var shoe = state.shoes.filter(function (s) { return s.id === id; })[0];
+    if (!shoe) return;
+    state.open = id;
+    setUrl();
+    $('shoesView').hidden = true;
+    $('detailView').hidden = false;
+    renderDetail();
+    if (!fromLoad) window.scrollTo({ top: $('detailView').offsetTop - 10, behavior: 'smooth' });
+  }
+  function closeShoe(silent) {
+    state.open = null;
+    $('detailView').hidden = true;
+    $('shoesView').hidden = false;
+    if (!silent && state.data) { setUrl(); renderShoes(); }
+  }
+
+  function renderDetail() {
+    var shoe = state.shoes.filter(function (s) { return s.id === state.open; })[0];
+    var offers = offersFor(shoe), st = stats(offers);
+    $('d-img').style.backgroundImage = shoe.image ? 'url(' + JSON.stringify(shoe.image) + ')' : '';
+    $('d-name').textContent = shoe.name;
+    $('d-summary').innerHTML = (shoe.styleCode ? 'Style ' + esc(shoe.styleCode) + ' · ' : '') +
+      plural(st.offers, 'listing') + ' at ' + plural(st.stores, 'store') + (st.near ? ' (' + st.near + ' near you)' : '') +
+      (st.offers ? ' · ' + money(st.min) + (st.max !== st.min ? '–' + money(st.max) : '') : '');
+    $('status').textContent = '';
+    $('d-offers').innerHTML = offers.length ?
+      '<div class="offer head"><div>Price</div><div>Size</div><div>Condition</div><div>Store &amp; location</div><div></div></div>' +
+      offers.map(function (o) {
+        var l = o.l;
+        return '<div class="offer">' +
+          '<div class="price">' + money(o.price) +
+            (l.shipping === 0 ? '<small>free shipping</small>' : (l.shipping ? '<small>+ ' + money(l.shipping) + ' ship</small>' : '')) +
+            (l.auction ? '<small>auction</small>' : '') + '</div>' +
+          '<div><span class="lbl">Size </span>' + esc(o.size || '—') + '</div>' +
+          '<div><span class="tag ' + (o.cond === 'New' ? 'new' : 'used') + '">' + esc(o.cond) + '</span>' +
+            (l.conditionDetail && l.conditionDetail !== o.cond ? ' <span class="lbl" style="display:inline">' + esc(l.conditionDetail) + '</span>' : '') +
+            (l.closeMatch ? ' <span class="tag close">close match</span>' : '') + '</div>' +
+          '<div class="store"><b>' + esc(l.source) + (l.nyc ? ' <span class="tag nyc">NYC area</span>' : '') + '</b><span>' + esc(l.location || '') + '</span></div>' +
+          '<a class="go" href="' + esc(o.url) + '" target="_blank" rel="noopener">View listing ↗</a>' +
+        '</div>';
+      }).join('') :
+      '<div class="empty" style="border:0">No listings for this shoe match your filters. Change size, condition or location above.</div>';
+  }
+
+  function renderSources() {
+    $('sources').innerHTML = state.data.sources.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (s) {
+      var cls = s.status === 'ok' ? '' : (s.status === 'error' ? 'err' : 'off');
+      var txt = s.status === 'ok' ? s.count + ' found' : (s.status === 'error' ? 'could not reach' : 'not set up yet');
+      return '<span class="' + cls + '" title="' + esc(s.message || s.city || '') + '">' + esc(s.name) + ': ' + txt + '</span>';
+    }).join('');
+    $('sourcesSection').hidden = false;
+  }
+
+  function rerender() { if (!state.data) return; if (state.open) renderDetail(); else renderShoes(); }
+
+  $('form').addEventListener('submit', function (e) { e.preventDefault(); run($('q').value); });
+  document.querySelectorAll('.examples a').forEach(function (a) { a.addEventListener('click', function () { run(a.getAttribute('data-q')); }); });
+  $('shoes').addEventListener('click', function (e) { var b = e.target.closest('.shoe'); if (b) openShoe(b.getAttribute('data-id')); });
+  $('back').addEventListener('click', function () { closeShoe(); });
+  ['f-size', 'f-cond', 'f-loc', 'f-sort', 'f-close'].forEach(function (id) { $(id).addEventListener('change', rerender); });
+  var params = new URLSearchParams(location.search);
+  if (params.get('q')) run(params.get('q'), params.get('shoe'));
+})();
+</script>
+</body>
+</html>
