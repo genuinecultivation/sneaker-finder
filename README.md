@@ -3,6 +3,8 @@
 Type a specific shoe and see every place selling it, new and used, with a direct link to each listing.
 See **SOURCE_PLAN.md** for where listings come from and why.
 
+It also has **My Collection** (`/collection.html`): scan your own pairs in, give each one a serial number and label, and watch the collection's value over time. See **Part 3**.
+
 ## What's in this folder
 | File | What it does |
 |---|---|
@@ -10,6 +12,13 @@ See **SOURCE_PLAN.md** for where listings come from and why.
 | `api/search.js` | A small server function that Vercel runs. It does the searching |
 | `lib/core.js` | The search engine (you shouldn't need to touch this) |
 | `lib/stores.js` | **The list of shops.** Edit this to add or remove a shop |
+| `collection.html`, `.css`, `.js` | My Collection: portfolio, pairs, scanner, labels, settings |
+| `lib/portfolio.js` | The collection's rules: serials, estimates, gains |
+| `lib/scan.js`, `vendor/` | Barcode and label reading. Runs on the phone |
+| `lib/cloud.js`, `api/collection.js`, `api/photo.js` | Private storage and sync |
+| `api/price.js`, `api/lookup.js`, `api/refresh.js` | Price checks, barcode lookup, daily value update |
+| `vercel.json` | Tells Vercel to run the daily update |
+| `test/` | Checks for developers: `node --test` |
 | `SOURCE_PLAN.md` | Plain-English plan of every source |
 
 No Node.js or installs needed on your Mac. Vercel runs everything.
@@ -57,6 +66,33 @@ If it says **eBay: could not reach**, hover over it to see why. Usually a key wa
 **Optional extras (also in Vercel → Environment Variables):**
 - `NYC_ZIP`: the ZIP code used for "local pickup near NYC" (default `10001`, Midtown). Pickup radius is 50 miles.
 - `EBAY_CAMPAIGN_ID`: if you join the free **eBay Partner Network** (partnernetwork.ebay.com), paste your Campaign ID here to earn commission on eBay links.
+
+---
+
+## Part 3: My Collection
+
+It works right away at `your-site.vercel.app/collection.html`, but until you turn on sync, everything is saved **only in that one browser**. Clearing browser data erases it, and iPhones can clear it after a week without a visit. **Turn on sync before you scan a lot of pairs.**
+
+**Turn on sync (free, about 5 minutes)**
+1. On **vercel.com**, open your project, then **Storage**, then add **Upstash for Redis** (free plan) and connect it to this project. Vercel adds the keys by itself.
+2. Go to **Settings**, then **Environment Variables**. Add `COLLECTION_PASSCODE` with a long passcode you make up. It must be at least 12 characters. Anyone who has it can see and change your collection.
+3. Go to **Deployments**, click **⋯** on the newest one, then **Redeploy**.
+4. Open My Collection, then **Settings**, and enter the passcode. Do this once on each phone or computer.
+
+**Adding pairs**
+- **With a box:** tap **Scan** and fit the whole box label in the frame. The barcode is matched, and the style code and size are read from the print. Check them before saving. If the camera struggles, use **Photo of label**.
+- **Without a box:** tap **Add by hand**, type the style code from the tag inside the tongue, and add a photo.
+- A barcode you've scanned before fills in everything, since your collection remembers it.
+- Print labels from the **Labels** tab (Avery 5160 sheets or a 2.25 × 1.25 in label printer). Scanning one opens that pair.
+
+**Where values come from**
+- Estimates use what the shops in `lib/stores.js` are **asking** for that exact style code: the middle of the 3 lowest prices in your size, or other sizes if yours isn't for sale. Asking prices usually run higher than what you'd pocket from a sale.
+- For used pairs, used listings are used if there are any. Otherwise it's a share of the new price, which you can change in Settings.
+- Shoes none of those shops carry have no estimate. Use **Set my own value**. The "eBay sold" and "StockX" buttons on each pair help.
+- eBay prices are not used in values, because its API license doesn't clearly allow keeping them or building valuations from them.
+- With sync on, values update once a day even if you don't open the page. Big collections take turns, so each shoe may update every few days.
+
+Now and then, use **Download backup** in Settings.
 
 ---
 
