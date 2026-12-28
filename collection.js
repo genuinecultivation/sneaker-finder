@@ -238,7 +238,7 @@
   function boxGroup(p) { return (p.condition === 'New' ? 'New, ' : 'Used, ') + (p.box === 'No box' ? 'no box' : 'with box'); }
   function item(p, right) {
     var v = P.currentValue(p), sold = p.status === 'sold';
-    return '<a class="item" href="#/p/' + esc(p.serial) + '">' + pic(p) + '<div><div class="t">' + esc(p.name) + '</div><div class="muted small">' +
+    return '<a class="item" href="#/p/' + esc(p.serial) + '">' + pic(p) + '<div><div class="t">' + esc(p.nickname || p.name) + '</div>' + (p.nickname ? '<div class="small">' + esc(p.name) + '</div>' : '') + '<div class="muted small">' +
       [p.serial, sizeText(p), boxGroup(p), p.location].filter(Boolean).map(esc).join(' · ') + '</div></div><div class="r small">' +
       (right != null ? right : sold ? 'Sold ' + money(p.soldPrice) : (v == null ? '<span class="muted">No value</span>' : '<span class="num">' + money(v) + '</span>') + (v != null && p.cost != null ? '<br>' + signed(v - p.cost) : '')) + '</div></a>';
   }
@@ -298,7 +298,7 @@
       if (ui.status === 'sold' ? p.status !== 'sold' : ui.status !== 'all' && p.status === 'sold') return false;
       if (ui.status === 'novalue' && P.currentValue(p) != null || ui.status === 'nocost' && p.cost != null) return false;
       if (ui.cond && boxGroup(p) !== ui.cond) return false;
-      var hay = [p.serial, p.name, p.brand, p.colorway, p.styleCode, p.size, 'size ' + p.size, p.location, p.upc, p.notes, p.boughtFrom].join(' ').toLowerCase();
+      var hay = [p.serial, p.name, p.nickname, p.brand, p.colorway, p.styleCode, p.size, 'size ' + p.size, p.location, p.upc, p.notes, p.boughtFrom].join(' ').toLowerCase();
       return words.every(function (w) { return hay.indexOf(w) >= 0; });
     });
     var val = function (p) { var v = P.currentValue(p); return v == null ? -1 : v; };
@@ -338,7 +338,7 @@
     var from = rangeStart([p]), points = sold ? [] : P.series([p], from, today()).filter(function (x) { return x.n; }), mv = P.movement([p], from, today());
     var why = p.manualValue != null ? 'Your own value' : m.basis ? BASIS[m.basis](m, p) + (settings.boxFactors[p.box] ? ', then ' + settings.boxFactors[p.box] + '% for “' + p.box.toLowerCase() + '”' : '') + '. From ' + m.shops.join(', ') + ', ' + niceDay(P.dayOf(new Date(m.asOf))) + '.' :
       !p.styleCode ? 'Add a style code to get an estimate, or set your own value.' : m.checkedAt ? 'None of the shops has this shoe right now. Set your own value, or check the links below.' : 'Not checked yet.';
-    var facts = [['Serial', p.serial], ['Size', p.size ? p.size + ' ' + (P.UNITS[p.unit] || '') : ''], ['Condition', p.condition], ['Box', p.box], ['Where it is', p.location], ['Style code', p.styleCode], ['Colorway', p.colorway], ['Brand', p.brand],
+    var facts = [['Serial', p.serial], ['Nickname', p.nickname], ['Size', p.size ? p.size + ' ' + (P.UNITS[p.unit] || '') : ''], ['Condition', p.condition], ['Box', p.box], ['Where it is', p.location], ['Style code', p.styleCode], ['Colorway', p.colorway], ['Brand', p.brand],
       ['You paid', p.cost == null ? '' : money(p.cost)], ['Bought on', p.boughtOn && niceDay(p.boughtOn)], ['Bought from', p.boughtFrom], ['Retail price', p.retail == null ? '' : money(p.retail)], ['Barcode', p.upc], ['Added', niceDay(p.addedOn)], ['Sold on', sold && niceDay(p.soldOn)]];
     var q = encodeURIComponent(p.styleCode || p.name);
     view.innerHTML = '<p><a href="#/pairs">← Pairs</a></p>' + pic(p, 'big') + '<h1 style="margin-bottom:2px">' + esc(p.name) + '</h1><p class="muted">' + esc([p.serial, sizeText(p), boxGroup(p)].join(' · ')) + '</p>' +
@@ -401,7 +401,7 @@
   // ---------- screen: scan ----------
   function scan() {
     view.innerHTML = '<h1>Scan</h1><div class="cam"><video playsinline muted></video><div class="frame"></div><div class="start"><p>Fit the whole box label in the frame.<br>Your own SNK labels work too.</p><button class="main" id="go">Start camera</button></div></div>' +
-      '<p id="msg" class="muted" role="status"></p><div class="row"><button id="photo">Photo of label</button><a class="btn" href="#/add/manual">No box? Add by hand</a></div><input type="file" id="file" accept="image/*" capture="environment" hidden>';
+      '<p id="msg" class="muted" role="status"></p><div class="row"><button id="read" hidden>No barcode? Read the label</button><button id="photo">Photo of label</button><a class="btn" href="#/add/manual">No box? Add by hand</a></div><input type="file" id="file" accept="image/*" capture="environment" hidden>';
     var msg = $('#msg'), done = false, here = leave = function () { done = true; if (cam) { cam.stop(); cam = null; } };
     var finish = function (codes, canvas, evenWithout) {
       if (done) return true;
@@ -409,7 +409,7 @@
       if (serial) { here(); location.hash = '#/p/' + serial; return true; }
       if (!upc && !evenWithout) return false;
       here(); if (navigator.vibrate) navigator.vibrate(60);
-      form(null, { upc: upc || '', angle: bar && bar.angle, canvas: canvas });
+      form(null, { upc: upc || '', code: bar, canvas: canvas, others: codes.filter(function (c) { return c !== bar && P.normalizeUpc(c.text); }).length });
       return true;
     };
     async function start() {
@@ -417,7 +417,7 @@
       try {
         var c = await Scan.startCamera($('video'), function (codes, canvas) { finish(codes, canvas); });
         if (done) { c.stop(); return; }
-        cam = c; ui.camOn = true;
+        cam = c; ui.camOn = true; $('#read').hidden = false;
         c.onError = function (e) { if (!done) msg.textContent = e.message; };
       } catch (e) {
         if (done) return;
@@ -426,7 +426,13 @@
       }
     }
     $('#go').onclick = start;
-    $('#photo').onclick = function () { if (cam) { cam.stop(); cam = null; $('.start').hidden = false; msg.textContent = ''; } $('#file').click(); };
+    // For labels with a missing, covered or damaged barcode: use the printed style code.
+    $('#read').onclick = async function () {
+      if (!cam) return;
+      var still = cam.grab(); $('#read').disabled = true; msg.textContent = 'Reading the label…';
+      try { finish(await Scan.readCodes(still), still, true); } catch (e) { msg.textContent = e.message; $('#read').disabled = false; }
+    };
+    $('#photo').onclick = function () { if (cam) { cam.stop(); cam = null; $('.start').hidden = false; $('#read').hidden = true; msg.textContent = ''; } $('#file').click(); };
     $('#file').onchange = async function (e) {
       var f = e.target.files[0]; e.target.value = '';
       if (!f) return;
@@ -445,7 +451,7 @@
     var field = function (name, label, attrs, cls) { return '<label class="f ' + (cls || '') + '">' + label + '<input name="' + name + '" value="' + esc(p[name]) + '" ' + (attrs || '') + '></label>'; };
     var pick = function (name, label, opts, cls) { return '<label class="f ' + (cls || '') + '">' + label + '<select name="' + name + '">' + options(opts, p[name]) + '</select></label>'; };
     view.innerHTML = '<h1>' + (isNew ? 'New pair' : 'Edit ' + esc(p.serial)) + '</h1>' + (found ? '<div class="note"><ul class="steps" id="steps" role="status"></ul></div>' : '') +
-      '<form novalidate autocomplete="off"><div class="grid">' + field('name', 'Name', 'required', 'wide') + field('styleCode', 'Style code', 'placeholder="DD1391-100" autocapitalize="characters"') + field('brand', 'Brand') +
+      '<form novalidate autocomplete="off"><div class="grid">' + field('name', 'Name', 'required', 'wide') + field('nickname', 'Nickname', 'placeholder="Royals, Red Hemp"', 'wide') + field('styleCode', 'Style code', 'placeholder="DD1391-100" autocapitalize="characters"') + field('brand', 'Brand') +
       field('size', 'Size (US)', 'inputmode="decimal"') + pick('unit', 'Sizing', Object.keys(P.UNITS).map(function (k) { return [k, P.UNITS[k]]; })) +
       pick('condition', 'Condition', P.CONDITIONS) + pick('box', 'Box', P.BOXES) +
       field('cost', 'You paid ($)', 'inputmode="decimal" placeholder="Leave empty if unsure"') + field('location', 'Where it is', 'placeholder="Closet, shelf 2" list="places"') + '</div><datalist id="places">' +
@@ -465,7 +471,7 @@
     // Fill in what was found, never over something typed by hand. Higher rank = more trusted.
     function fill(data, r) {
       if (!alive()) return;
-      ['name', 'brand', 'styleCode', 'colorway', 'size', 'unit', 'retail'].forEach(function (k) {
+      ['name', 'nickname', 'brand', 'styleCode', 'colorway', 'size', 'unit', 'retail'].forEach(function (k) {
         if (data[k] == null || data[k] === '' || touched[k] || (rank[k] || 0) >= r) return;
         f[k].value = data[k]; rank[k] = r;
       });
@@ -490,9 +496,10 @@
         if (j.found) fill(j, 2);
         step('s1', 'Barcode ' + found.upc + (j.found ? ': ' + j.name : ' isn\'t in the free barcode database. That\'s common for sneakers.'));
       }).catch(function (e) { step('s1', 'Barcode ' + found.upc + ' saved. ' + (e.message || 'Lookup failed.')); }));
+      if (found.others) step('s0', 'There\'s more than one box in this picture. This is the closest one, so scan the others separately.');
       step('s2', 'Reading the label…');
-      tasks.push(Scan.readText(found.canvas, found.angle, function (t) { return !!P.parseLabel(t).styleCode; }).then(function (text) {
-        var l = P.parseLabel(text), got = ['styleCode', 'size', 'name'].filter(function (k) { return l[k]; });
+      tasks.push(Scan.readLabel(found.canvas, found.code, P.parseLabel, function (l) { return l.styleCode && l.size; }).then(function (l) {
+        var got = ['styleCode', 'size', 'name'].filter(function (k) { return l[k]; });
         // The printed code and size are the best source; the printed name is often cut short.
         fill({ styleCode: l.styleCode, size: l.size, unit: l.unit, brand: l.brand }, 3); fill({ name: l.name }, 1);
         step('s2', got.length ? 'Read from the label: ' + [l.styleCode, l.size && 'size ' + l.size + (l.unit === 'M' ? '' : l.unit), l.name].filter(Boolean).join(', ') + '. Please check it.' : 'Could not read the label text. Type the style code and size printed on it.');
@@ -505,7 +512,7 @@
       var code = f.styleCode.value.trim().toUpperCase();
       if (!alive() || !/\d/.test(code) || code.replace(/[^A-Z0-9]/g, '').length < 5) return;
       var mine = P.live(pairs).filter(function (x) { return x.styleCode === code; })[0];
-      if (mine) { fill({ name: mine.name, brand: mine.brand, colorway: mine.colorway, image: mine.image, retail: mine.retail }, 8); return; }
+      if (mine) { fill({ name: mine.name, nickname: mine.nickname, brand: mine.brand, colorway: mine.colorway, image: mine.image, retail: mine.retail }, 8); return; }
       try { var r = await priceFor(code); if (alive() && f.styleCode.value.trim().toUpperCase() === code && r.name) fill({ name: r.name, brand: P.brandFrom(r.name), image: r.image }, 4); } catch (e) { /* the pair can still be saved */ }
     }
     f.styleCode.addEventListener('change', nameFromCode);
@@ -522,7 +529,7 @@
       e.preventDefault();
       var bad = function (msg, k) { $('#err').textContent = msg; if (f[k]) { var d = f[k].closest('details'); if (d) d.open = true; f[k].focus(); } };
       var out = {}, t = function (k) { return f[k].value.trim(); };
-      ['name', 'brand', 'colorway', 'location', 'boughtFrom', 'boughtOn', 'notes', 'unit', 'condition', 'box'].forEach(function (k) { out[k] = t(k); });
+      ['name', 'nickname', 'brand', 'colorway', 'location', 'boughtFrom', 'boughtOn', 'notes', 'unit', 'condition', 'box'].forEach(function (k) { out[k] = t(k); });
       out.styleCode = t('styleCode').toUpperCase();
       if (!out.name) out.name = out.styleCode;
       if (!out.name) return bad('Give the pair a name, like "Dunk Low Panda", or a style code.', 'name');
@@ -569,7 +576,7 @@
   function labelHtml(p, kind, style) {
     var qr = qrcode(0, 'M');
     qr.addData(location.origin + location.pathname + '#/p/' + p.serial); qr.make();
-    return '<div class="lab ' + kind + '"' + (style ? ' style="' + style + '"' : '') + '>' + qr.createSvgTag({ cellSize: 1, margin: 0, scalable: true }) + '<div><b>' + esc(p.serial) + '</b><span class="n">' + esc(p.name) + '</span><span class="s">' + esc([sizeText(p), p.condition, p.styleCode].filter(Boolean).join(' · ')) + '</span></div></div>';
+    return '<div class="lab ' + kind + '"' + (style ? ' style="' + style + '"' : '') + '>' + qr.createSvgTag({ cellSize: 1, margin: 0, scalable: true }) + '<div><b>' + esc(p.serial) + '</b><span class="n">' + esc((p.nickname ? p.nickname + ' · ' : '') + p.name) + '</span><span class="s">' + esc([sizeText(p), p.condition, p.styleCode].filter(Boolean).join(' · ')) + '</span></div></div>';
   }
   function labels() {
     var own = P.owned(pairs).sort(function (a, b) { return a.createdAt - b.createdAt; });
@@ -681,7 +688,7 @@
   window.addEventListener('online', syncSoon);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) syncSoon();
-    else if (cam) { cam.stop(); cam = null; $('.start').hidden = false; $('#msg').textContent = ''; } // let go of the camera when the page is hidden
+    else if (cam) { cam.stop(); cam = null; $('.start').hidden = false; $('#read').hidden = true; $('#msg').textContent = ''; } // let go of the camera when the page is hidden
   });
   var width = innerWidth;
   window.addEventListener('resize', function () { if (innerWidth !== width && $('#chart')) { width = innerWidth; render(); } });

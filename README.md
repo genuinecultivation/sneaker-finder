@@ -81,6 +81,9 @@ It works right away at `your-site.vercel.app/collection.html`, but until you tur
 
 **Adding pairs**
 - **With a box:** tap **Scan** and fit the whole box label in the frame. The barcode is matched, and the style code and size are read from the print. Check them before saving. If the camera struggles, use **Photo of label**.
+- **Barcode missing, covered or damaged:** tap **No barcode? Read the label**. The printed style code (like `306799 011`) is enough to find the shoe.
+- **Early-2000s SB boxes with the pixel-style lettering:** the barcode scans, but type the style code yourself. It's printed in two parts, like `304292` and `741`.
+- Scan one box at a time. If two labels are in a photo, the closest one is used.
 - **Without a box:** tap **Add by hand**, type the style code from the tag inside the tongue, and add a photo.
 - A barcode you've scanned before fills in everything, since your collection remembers it.
 - Print labels from the **Labels** tab (Avery 5160 sheets or a 2.25 × 1.25 in label printer). Scanning one opens that pair.

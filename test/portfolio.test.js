@@ -32,6 +32,18 @@ test('label text', () => {
   assert.equal(P.parseLabel('ASICS GEL-KAYANO 14\n1201A019-108\nUS 11').styleCode, '1201A019-108');
   assert.deepEqual(P.parseLabel('blurry nonsense'), {});
 });
+test('real Nike labels: bare US size is checked against UK/EUR/CM', () => {
+  const l = P.parseLabel('NIKE DUNK LOW PRM DLS SB QS\nUK_12\ncm_31\n13\nBR_46\nEUR_47.5\n789841 332');
+  assert.deepEqual(l, { styleCode: '789841-332', size: '13', unit: 'M', name: 'Nike Dunk Low PRM DLS SB QS', brand: 'Nike' });
+  const j = P.parseLabel('AIR JORDAN 1\nRETRO HIGH OG\nUSA EURO UK Cm\n555088 041\n13 475 12 310');
+  assert.equal(j.size, '13'); assert.equal(j.styleCode, '555088-041'); assert.equal(j.name, 'Air Jordan 1 Retro High OG');
+  // Size printed under a sticker, style code still readable
+  const s = P.parseLabel('WWW.NIKE.COM\nNIKE DUNK HI PREMIUM\n12\n47.5\n31\n306799 011');
+  assert.equal(s.styleCode, '306799-011'); assert.equal(s.size, '13'); assert.equal(s.name, 'Nike Dunk Hi Premium');
+  assert.equal(P.parseLabel('304292\n741').styleCode, '304292-741');
+  assert.equal(P.parseLabel('WMNS NIKE DUNK\n8.5\nUK 6\nEUR 40').unit, 'W');
+  assert.equal(P.parseLabel('NIKE\n31').size, undefined);
+});
 test('estimate: best evidence first', () => {
   const offers = [ask(200, '10.5'), ask(220, '10.5'), ask(900, '10.5'), ask(1000, '10.5'), ask(150, '9')];
   assert.equal(P.estimate(pair(), offers).value, 220);
