@@ -8,6 +8,8 @@ Open `index.html` in Safari or Chrome. It needs an internet connection for the 3
 
 Sources: map data © OpenStreetMap contributors (ODbL) and the Overture Maps Foundation, release 2026-12-16. Elevation comes from the public Terrain Tiles dataset (USGS and others).
 
+The seven Montclair stations and the Genuine Grow building at 154 Pine Street are modelled by hand in `index.html` (`MS`, `montStation`, `landmarks`) from mapped outlines plus published descriptions.
+
 What is approximate: building colours and styles, tree positions, platform heights, speed limits (worked out from curvature), signals, and double track throughout.
 
-To rebuild, run the scripts in `map-tools`: `fetch.py` for each layer, then `path.py`, `cross.py`, `build.py`. The proxy and output paths in them are from the machine they were written on.
+To rebuild, run the scripts in `map-tools`: `fetch.py` for each layer, then `path.py`, `cross.py`, `feat.py` (substations, transmission towers, walls, fences, brooks), `build.py`. The proxy and output paths in them are from the machine they were written on.

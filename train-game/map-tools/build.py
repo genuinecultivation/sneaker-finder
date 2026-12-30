@@ -20,7 +20,15 @@ fl=F[np.clip((real/5).round().astype(int),0,len(F)-1)];fl[real<100]=0
 stn=[]
 for i,(nm,_,_) in enumerate(ST):
  r=HEAD if i==0 else si[i]*5+66;stn.append([nm,round(g(r))])
-print('length',GS[-1],'stations',stn)
+PUB={'motorway','trunk','primary','secondary','tertiary','residential','unclassified'}
+cr=sorted(q for r,kd,c,nm,ang in XX if kd=='grade' and c in PUB and r<96000 for q in [g(r)] if q is not None)
+plen={}
+for z in stn[1:]: # the stop moves, not the street: train head short of the crossing ahead, platform starts past the one behind
+ o=z[1];a=[q for q in cr if z[1]-60<q<z[1]+16]
+ if a:z[1]=round(min(a)-16)
+ b_=[q for q in cr if z[1]-150<q<z[1]-20];L=round(z[1]-max(b_)-9) if b_ else 140
+ z.append(L);print(z,'moved',z[1]-o)
+stn[0].append(140);print('length',GS[-1],'stations',stn)
 # rail level: bare earth along the track, bridged across gaps
 z=dem.sample(X,Y);bad=np.zeros(len(X),bool)
 for i in np.flatnonzero(F>0):bad[max(0,i-9):i+10]=1
@@ -37,16 +45,17 @@ def polys(f,flt,cls):
   if c is not None:out.append((r['geometry'],c))
  G=prj(shapely.from_wkb([a for a,_ in out]));m=shapely.get_dimensions(G)==2
  return G[m],np.array([c for _,c in out])[m]
-# 0 lawn 1 woods 2 water 3 marsh 4 paved 5 crops 6 park/pitch 7 railyard 8 bare
+# 0 lawn 1 woods 2 water 3 marsh 4 paved 5 crops 6 park/pitch 7 railyard 8 cemetery
 cl=np.arange(-245,250,10.);ic=np.arange(0,n-1,2);cx=(px[ic+1,None]+cl*np.cos(hx[ic+1,None]));cy=(py[ic+1,None]-cl*np.sin(hx[ic+1,None]))
 P=shapely.points(cx.ravel(),cy.ravel());cov=np.zeros(P.size,np.uint8)
 def paint(G,c):
  t=shapely.STRtree(P);a,b=t.query(G,'contains');cov[b]=c[a]
-LC={'forest':1,'crop':5,'wetland':3,'barren':8,'shrub':0,'urban':0};paint(*polys('cover',lambda r:LC.get(r['subtype']),0))
+LC={'forest':1,'crop':5,'wetland':3,'barren':0,'shrub':0,'urban':0};paint(*polys('cover',lambda r:LC.get(r['subtype']),0))
 def lu(r):
  c,q=r['subtype'],r['class']
  if c in('developed','construction') and q!='works':return 4
  if q in('farmland','meadow','farmyard'):return 5
+ if q in('cemetery','grave_yard'):return 8
  if c in('recreation','park','golf','cemetery') and q not in('water_hazard','lateral_water_hazard'):return 6
  if q=='railway':return 7
  if q=='residential':return 0
@@ -75,7 +84,7 @@ def proj(x,y):
 b=pq.read_table('bld.parquet',columns=['geometry','height','num_floors','subtype','class']);BG=prj(shapely.from_wkb(b['geometry'].to_numpy()));cor=shapely.union_all([shapely.buffer(l,250) for _,l,_ in WL]);shapely.prepare(cor)
 m=np.flatnonzero(shapely.intersects(cor,shapely.centroid(BG)));BG=BG[m];ht=b['height'].to_numpy()[m];nf=b['num_floors'].to_numpy()[m].astype(float);cc=[b['class'][int(i)].as_py() for i in m]
 ar=shapely.area(BG);R=shapely.oriented_envelope(BG);ce=shapely.centroid(R);S_,L_=proj(shapely.get_x(ce),shapely.get_y(ce));B=[]
-stz=[(q-155,q+16) for _,q in stn];drop=0
+stz=[(q-155,q+16) for _,q,_ in stn];drop=0
 for i in np.flatnonzero(~np.isnan(S_)):
  if ar[i]<38 or cc[i] in('roof','shed','garage','garages','greenhouse','carport'):continue
  c=np.asarray(R[i].exterior.coords);e1=c[1]-c[0];e2=c[2]-c[1];w,d=np.hypot(*e1),np.hypot(*e2);j=min(n-1,int(S_[i]/5));an=np.arctan2(e2[0],e2[1])-hx[j];q=S_[i];l=L_[i]
@@ -86,7 +95,10 @@ for i in np.flatnonzero(~np.isnan(S_)):
  if cc[i]=='train_station':
   if q<700:continue
   l=float(np.sign(l)*max(abs(l),ext+(9.8 if l>0 else 14.2)));B.append((q,l,w,d,float(np.clip(ht[i] if ht[i]==ht[i] and ht[i] else 5,4,8)),np.degrees(an)%180,6));print('station bldg',round(q),round(l),round(w),round(d),b['class'][int(m[i])]);continue
- if abs(l)-ext<lim:drop+=1;continue
+ if abs(l)-ext<lim: # boxes are rougher than real outlines: ease big ones clear of the rails rather than lose them
+  c_=np.asarray(BG[i].exterior.coords) if BG[i].geom_type=='Polygon' else c;gap=np.min(np.abs((c_[:,0]-px[j])*np.cos(hx[j])-(c_[:,1]-py[j])*np.sin(hx[j])))
+  if ar[i]<150 or gap<5 or ext>45:drop+=1;continue
+  f=max(.62,min(1,(abs(l)+4-lim)/ext));w*=f;d*=f;ext*=f;l=float(np.sign(l)*max(abs(l),lim+ext))
  if any(fl[max(0,j-4):j+5]&2) and abs(l)<14:continue
  H_=ht[i] if ht[i]==ht[i] and ht[i] is not None else nf[i]*3.1 if nf[i]==nf[i] else (6.5 if ar[i]<260 else 8 if ar[i]<900 else 9);H_=float(np.clip(H_,3,110))
  ty=0 if (ar[i]<330 and H_<12.5 and cc[i] not in('commercial','retail','industrial')) else 2 if (cc[i] in('industrial','warehouse','hangar') or (ar[i]>2200 and H_<13)) else 3 if cc[i]=='parking' else 4 if cc[i] in('church','chapel') else 1
@@ -123,8 +135,6 @@ for r,kd,c,nm,ang in XX:
  if q is None or c not in pub or r>96000:continue
  a=ang-180 if ang>90 else ang
  if kd=='grade':
-  for _,z1 in stn:
-   if z1-152<q<z1+13:q=z1+17 if q>z1-60 else z1-160
   if not xing or q-xing[-1]>30:xing.append(round(q))
  elif kd=='over' :over.append([round(q),round(WD[c]),round(ang)])
  elif kd=='under':
@@ -150,9 +160,10 @@ for i,x in enumerate(v):
 print('tunnels',tun,'bridges',br,'xing',len(xing),'over',len(over),'under',len(under),'limits',lim)
 LM=[(1500,'Bergen Tunnels, under Jersey City Heights'),(3800,'Hackensack River, Lower Hack lift bridge'),(6120,'Meadows Maintenance Complex'),(7860,'New Jersey Turnpike'),(8170,'Under the Northeast Corridor'),(11600,'Passaic River, Newark Drawbridge'),(13500,'Interstate 280'),(15700,"Branch Brook Park"),(17730,'Garden State Parkway'),(18010,'Watsessing Park'),(19640,'The Glen'),(20190,'Bloomfield Avenue'),(23870,'Anderson Park'),(26250,'Montclair State campus'),(28050,'Great Notch Yard'),(30380,'Peckman River'),(34180,'Route 46'),(34560,'Interstate 80'),(38250,'Pompton River'),(45960,'Interstate 287'),(50560,'Grace Lord Park'),(52450,'Rockaway River'),(55350,'Twilight Lake'),(56800,'Interstate 80'),(58250,'Indian Lake'),(59000,'Lake Estling'),(65280,'Rockaway River'),(67980,'Washington Pond'),(74900,'Interstate 80'),(76450,'Landing Road, Lake Hopatcong'),(81150,'Interstate 80'),(87750,'Allamuchy Mountain State Park'),(93050,'Musconetcong River'),(94150,'Mars Wrigley plant')]
 LM=[[round(g(a)),t] for a,t in LM if g(a) is not None]
+FE=json.load(open('feat.json'))
 # wire supports end at Great Notch
 E=lambda a:base64.b64encode(bytes(a)).decode()
-J=dict(end=stn[-1][1],n=n,st=stn,lat=LAT,tun=tun,br=br,xing=xing,over=over,under=under,lim=lim,lm=LM,wireEnd=round(g(28500)),cuts=[int(q) for q in G[1:-1]],
+J=dict(end=stn[-1][1],n=n,st=stn,lat=LAT,tun=tun,br=br,xing=xing,over=over,under=under,lim=lim,lm=LM,f=FE,wireEnd=round(g(28500)),cuts=[int(q) for q in G[1:-1]],
  k=E(np.clip(np.round(k*20000),-127,127).astype(np.int8).tobytes()),h=E(Hb.tobytes()),c=E(CR.tobytes()),b=E(bb),r=E(rb))
 print({a:len(v) for a,v in J.items() if isinstance(v,str)},round(time.time()-T0),'s')
 open('/home/user/sneaker-finder/train-game/montclair-data.js','w').write('/* Montclair-Boonton Line surroundings at true scale.\n   Map data (c) OpenStreetMap contributors (ODbL) and Overture Maps Foundation, release 2026-12-16; elevation from public Terrain Tiles (USGS).\n   Distances are metres along the track; packed arrays are base64. See README.md. */\nwindow.MONTCLAIR='+json.dumps(J,separators=(',',':'))+';\n')
