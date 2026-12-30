@@ -1,0 +1,13 @@
+# Garden State Engineer
+
+Open `index.html` in Safari or Chrome. It needs an internet connection for the 3D library and fonts, and `montclair-data.js` beside it.
+
+## Montclair-Boonton surroundings
+
+`montclair-data.js` holds the real curves, terrain, buildings, streets, water, land cover and crossings along the line, at true scale. Some miles between stations are left out (the `W` list in `map-tools/build.py`). If the file is missing, the line falls back to generic scenery.
+
+Sources: map data © OpenStreetMap contributors (ODbL) and the Overture Maps Foundation, release 2026-12-16. Elevation comes from the public Terrain Tiles dataset (USGS and others).
+
+What is approximate: building colours and styles, tree positions, platform heights, speed limits (worked out from curvature), signals, and double track throughout.
+
+To rebuild, run the scripts in `map-tools`: `fetch.py` for each layer, then `path.py`, `cross.py`, `build.py`. The proxy and output paths in them are from the machine they were written on.
