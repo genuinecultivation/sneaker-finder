@@ -629,24 +629,24 @@ function moveFolk(dt,open){for(const p of folk){p.mv=0;if(!open)continue;if((p.d
 let AC,au={},mute=false;try{mute=localStorage.gse_mute==='1'}catch(e){}
 function audio(){if(AC){AC.resume();return}try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
  const o=au.out=AC.createGain();o.gain.value=mute?0:.7;const cp=AC.createDynamicsCompressor();o.connect(cp);cp.connect(AC.destination);
- const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=nb.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){const w=M.random()*2-1;l=.97*l+.03*w;d[i]=l*6+w*.08}
+ const nb=AC.createBuffer(1,AC.sampleRate*4,AC.sampleRate),d=nb.getChannelData(0),nf=AC.sampleRate/2|0,raw=new Float32Array(d.length+nf);let l=0;for(let i=0;i<raw.length;i++){const w=M.random()*2-1;l=.97*l+.03*w;raw[i]=l*6+w*.08}
+ for(let i=0;i<d.length;i++){const f=i/nf;d[i]=f<1?raw[i]*M.sqrt(f)+raw[d.length+i]*M.sqrt(1-f):raw[i]} /* the loop has no seam */
  const nz=(type,f,q)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;const b=AC.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;const g=AC.createGain();g.gain.value=0;s.connect(b);b.connect(g);g.connect(o);s.start(0,M.random());return{b,g}};
  au.roll=nz('lowpass',300,.4);au.hiss=nz('highpass',2600,.4);au.wind=nz('bandpass',700,.5);au.sq=nz('bandpass',2900,18);
- const osc=(t,f)=>{const s=AC.createOscillator();s.type=t;s.frequency.value=f;const g=AC.createGain();g.gain.value=0;s.connect(g);g.connect(o);s.start();return{s,g}};
- au.m1=osc('triangle',60);au.m2=osc('sine',120);au.eng=osc('sawtooth',34);
+ const osc=(t,f)=>{const s=AC.createOscillator();if(Array.isArray(t)){const re=new Float32Array(t.length+1),im=new Float32Array(t.length+1);t.forEach((a,i)=>{re[i+1]=a*M.cos(i*i*1.9);im[i+1]=a*M.sin(i*i*1.9)});s.setPeriodicWave(AC.createPeriodicWave(re,im))}else s.type=t;s.frequency.value=f;const g=AC.createGain();g.gain.value=0;s.connect(g);g.connect(o);s.start();return{s,g}};
+ au.m1=osc([1,.3,.12],60);au.m2=osc('sine',120);au.eng=osc([.7,1,.6,.45,.25,.12],42);au.rum=nz('lowpass',170,.5);
  const hg=au.horn=AC.createGain();hg.gain.value=0;const hf=AC.createBiquadFilter();hf.type='lowpass';hf.frequency.value=2300;hf.connect(hg);hg.connect(o);for(const f of[311,370,415,494,622])for(const k of[1,1.004]){const s=AC.createOscillator();s.type='sawtooth';s.frequency.value=f*k;const g=AC.createGain();g.gain.value=.05;s.connect(g);g.connect(hf);s.start()}}
 const ding=(f,v=.2,d=.8,t='sine',w=0)=>{if(!AC)return;const n=AC.currentTime+w,s=AC.createOscillator(),g=AC.createGain();s.type=t;s.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v,n+.005);g.gain.exponentialRampToValueAtTime(.0004,n+d);s.connect(g);g.connect(au.out);s.start(n);s.stop(n+d)};
 const chime=()=>{ding(784,.2,.7);ding(622,.2,1,'sine',.35)};
 function say(t){if(mute||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.95;u.volume=.8;speechSynthesis.speak(u)}catch(e){}}
-let bellT=0,joint=0,xT=0;
-function sound(dt){if(!AC||!au.out)return;const n=AC.currentTime,set=(p,v)=>p.setTargetAtTime(v,n,.06),run=mode==='run'&&!G.pause,v=run?M.abs(G.v):0,out=view!==0&&!inTun(G.s),k=run?1:0;
+let bellT=0,xT=0;
+function sound(dt){if(!AC||!au.out)return;const n=AC.currentTime,set=(p,v)=>{const o=p.last;if(o!==undefined&&(v===o||M.abs(v-o)<M.max(.0005,M.abs(o)*.01)&&v!==0))return;p.last=v;p.setTargetAtTime(v,n,.09)},run=mode==='run'&&!G.pause,v=run?M.abs(G.v):0,out=view!==0&&!inTun(G.s),k=run?1:0;
  const pw=run&&G.notch>0&&!G.em?G.notch/5:0,br=run&&(G.notch<0||G.em)&&v>.3?1:0;
  set(au.roll.g.gain,k*M.min(.34,v/70+.0)*(inTun(G.s)?1.7:1));set(au.roll.b.frequency,140+v*16);set(au.wind.g.gain,k*v*v/9000);set(au.hiss.g.gain,k*(M.max(0,G.hiss)*.12));G.hiss=M.max(0,G.hiss-dt*1.6);
  set(au.sq.g.gain,br&&v<7?.16*(1-v/7):0);set(au.m1.s.frequency,46+v*11);set(au.m2.s.frequency,92+v*27);
- if(elec(LN)){set(au.m1.g.gain,k*(.015+(pw*.1+br*.05)*(v>.3||pw?1:0)));set(au.m2.g.gain,k*(pw*.045+br*.02));set(au.eng.g.gain,0)}else{set(au.m1.g.gain,k*pw*.03);set(au.m2.g.gain,0);set(au.eng.s.frequency,27+pw*36);set(au.eng.g.gain,k*(.05+pw*.07))}
- au.horn.gain.setTargetAtTime(run&&horn?.55:0,n,horn?.03:.07);
+ if(elec(LN)){set(au.m1.g.gain,k*(.015+(pw*.1+br*.05)*(v>.3||pw?1:0)));set(au.m2.g.gain,k*(pw*.045+br*.02));set(au.eng.g.gain,0);set(au.rum.g.gain,0)}else{set(au.m1.g.gain,k*pw*.03);set(au.m2.g.gain,0);set(au.eng.s.frequency,42+pw*30);set(au.eng.g.gain,k*(.045+pw*.06));set(au.rum.g.gain,k*(.07+pw*.12))}
+ set(au.horn.gain,run&&horn?.55:0);
  if(run&&bell&&(bellT-=dt)<0){bellT=.5;ding(1180,.12,.7,'triangle');ding(2790,.04,.4)}
- if(run&&v>2&&(joint-=v*dt)<0){joint=24;for(const w of[0,2.4/v])ding(86,.1,.08,'triangle',w)}
  if(run&&(xT-=dt)<0){xT=.32;const e=events.find(e=>e.t==='xing'&&M.abs(e.s-G.s)<160);if(e)ding(1560,.13*(1-M.abs(e.s-G.s)/160),.3,'triangle')}
  if(run&&G.over>0&&(G.beep-=dt)<0){G.beep=.3;ding(980,.13,.12,'square')}}
 
@@ -784,7 +784,7 @@ function finish(){mode='end';horn=0;const p=G.max?G.score/G.max:0,g=p>=.93?'A+':
  show('end',1);show('hud',0);$('again').focus()}
 const cams=['Cab','Chase','Trackside','Passenger window'];
 const act={doors,cam(){view=(view+1)%4;fixS=0;drag={y:0,p:0};toast(cams[view]+' view')},bell(){bell=!bell;bellT=0},pause(){pause(!G.pause)},emerg(){if(!G.em){G.em=1;G.hiss=1;if(M.abs(G.v)>1)pts(-20,'Emergency brake')}},
- rev(){if(M.abs(G.v)>.15)return toast('Stop before you change direction','bad');G.rev=G.rev?0:1;G.notch=G.notch>0?0:G.notch;toast(G.rev?'Reverse':'Forward')},mute(){mute=!mute;try{localStorage.gse_mute=mute?1:0}catch(e){}if(AC)au.out.gain.value=mute?0:.7;if(mute)try{speechSynthesis.cancel()}catch(e){}toast(mute?'Sound off':'Sound on')}};
+ rev(){if(M.abs(G.v)>.15)return toast('Stop before you change direction','bad');G.rev=G.rev?0:1;G.notch=G.notch>0?0:G.notch;toast(G.rev?'Reverse':'Forward')},mute(){mute=!mute;try{localStorage.gse_mute=mute?1:0}catch(e){}if(AC)au.out.gain.setTargetAtTime(mute?0:.7,AC.currentTime,.03);if(mute)try{speechSynthesis.cancel()}catch(e){}toast(mute?'Sound off':'Sound on')}};
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||mode!=='run')return;const k=e.key.toLowerCase();
  if(G.pause){if(k==='p'||k==='escape'){pause(0);e.preventDefault()}return}
  const m={arrowup:()=>handle(1),w:()=>handle(1),arrowdown:()=>handle(-1),s:()=>handle(-1),' ':()=>e.repeat||act.emerg(),d:()=>e.repeat||doors(),h:()=>horn=1,b:()=>e.repeat||act.bell(),c:()=>e.repeat||act.cam(),r:()=>e.repeat||act.rev(),p:()=>pause(1),escape:()=>pause(1),m:()=>e.repeat||act.mute()}[k];
