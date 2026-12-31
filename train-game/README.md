@@ -13,3 +13,7 @@ The seven Montclair stations and the Genuine Grow building at 154 Pine Street ar
 What is approximate: building colours and styles, tree positions, platform heights, speed limits (worked out from curvature), signals, and double track throughout.
 
 To rebuild, run the scripts in `map-tools`: `fetch.py` for each layer, then `path.py`, `cross.py`, `feat.py` (substations, transmission towers, walls, fences, brooks), `build.py`. The proxy and output paths in them are from the machine they were written on.
+
+## Trains
+
+`SETS` in `index.html` lists each line's equipment, `LOCOS` and `CARSET` the types: ALP-46A, ALP-45DP and PL42AC locomotives; MultiLevel, Multilevel III, Comet V and Arrow III cars. Sizes, fleet numbers and the Hoboken-Summit train follow published sources. Paint details, window layout and which individual cars run together are approximations.
