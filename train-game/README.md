@@ -21,3 +21,11 @@ To rebuild, run the scripts in `map-tools`: `fetch.py` for each layer, then `pat
 ## Direction
 
 The world is laid out once, outbound. `inb` flips the direction of travel: `TW`, `WT`, `PT` and `tl` turn distance along the trip into world positions, and `travel()` builds the stops, signals, limits and warning points for that direction. Inbound trains use the other track and run cab car first.
+
+## Matching the real line
+
+Track, poles, trees and crossings on the Montclair line follow street-level photos:
+leaf-card trees, wood ties, single poles with bracket arms (`photoSpots`, `tree`,
+`crown` in `index.html`). `photoSpots` holds the details for Walnut Street, Grove
+Street, Fullerton Avenue, both ends of Upper Montclair, and Anderson Park. The photos
+themselves are not stored here.
