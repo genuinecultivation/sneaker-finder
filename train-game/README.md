@@ -17,3 +17,7 @@ To rebuild, run the scripts in `map-tools`: `fetch.py` for each layer, then `pat
 ## Trains
 
 `SETS` in `index.html` lists each line's equipment, `LOCOS` and `CARSET` the types: ALP-46A, ALP-45DP and PL42AC locomotives; MultiLevel, Multilevel III, Comet V and Arrow III cars. Sizes, fleet numbers and the Hoboken-Summit train follow published sources. Paint details, window layout and which individual cars run together are approximations.
+
+## Direction
+
+The world is laid out once, outbound. `inb` flips the direction of travel: `TW`, `WT`, `PT` and `tl` turn distance along the trip into world positions, and `travel()` builds the stops, signals, limits and warning points for that direction. Inbound trains use the other track and run cab car first.
