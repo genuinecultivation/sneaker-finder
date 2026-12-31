@@ -29,3 +29,10 @@ leaf-card trees, wood ties, single poles with bracket arms (`photoSpots`, `tree`
 `crown` in `index.html`). `photoSpots` holds the details for Walnut Street, Grove
 Street, Fullerton Avenue, both ends of Upper Montclair, and Anderson Park. The photos
 themselves are not stored here.
+
+## Cabs
+
+`CABS` lists the cab for each type (ALP-46A, ALP-45DP, PL42AC, MultiLevel and Comet V
+cab cars): colours, which screens it has and where they sit. `buildCab` makes the
+model, `cabScreens` draws the live instruments and `cabMove` moves the handles and
+wipers. No drawings of the real desks were available, so the layouts are approximate.
